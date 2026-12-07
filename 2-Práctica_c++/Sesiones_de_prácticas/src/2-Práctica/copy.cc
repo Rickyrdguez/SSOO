@@ -28,18 +28,19 @@ constexpr size_t kBufferSize = 128 * 1024;
  * @param data Datos a escribir
  * @param size Número de bytes a escribir
  */
-[[nodiscard]] std::expected<void, std::system_error> write_all(
-    int fd, const char* data, size_t size) {
-    size_t total_written = 0;
-    while (total_written < size) {
-        ssize_t written = write(fd, data + total_written, size - total_written);
-        if (written == -1) {
-            if (errno == EINTR) continue;  // Interrumpido por una señal
-            return system_error_from_errno("error de escritura");
-        }
-        total_written += static_cast<size_t>(written);
+[[nodiscard]] std::expected<void, std::system_error> write_all(int fd,
+                                                               const char* data,
+                                                               size_t size) {
+  size_t total_written = 0;
+  while (total_written < size) {
+    ssize_t written = write(fd, data + total_written, size - total_written);
+    if (written == -1) {
+      if (errno == EINTR) continue;  // Interrumpido por una señal
+      return system_error_from_errno("error de escritura");
     }
-    return {};
+    total_written += static_cast<size_t>(written);
+  }
+  return {};
 }
 
 /**
@@ -52,26 +53,26 @@ constexpr size_t kBufferSize = 128 * 1024;
  */
 [[nodiscard]] std::expected<void, std::system_error> copy_data(
     int src_fd, int dest_fd, std::stop_token stop_token) {
-    std::array<char, kBufferSize> buffer;
-    while (true) {
-        if (stop_token.stop_requested()) {
-            return std::unexpected(std::system_error(
-                ECANCELED, std::system_category(), "copia cancelada"));
-        }
-        ssize_t bytes_read = read(src_fd, buffer.data(), buffer.size());
-        if (bytes_read == -1) {
-            if (errno == EINTR) continue;  // Interrumpido por una señal
-            return system_error_from_errno("error al leer el archivo de origen");
-        }
-        if (bytes_read == 0) {
-            return {};  // Final del archivo
-        }
-        auto result =
-            write_all(dest_fd, buffer.data(), static_cast<size_t>(bytes_read));
-        if (!result) {
-            return result;
-        }
+  std::array<char, kBufferSize> buffer;
+  while (true) {
+    if (stop_token.stop_requested()) {
+      return std::unexpected(std::system_error(
+          ECANCELED, std::system_category(), "copia cancelada"));
     }
+    ssize_t bytes_read = read(src_fd, buffer.data(), buffer.size());
+    if (bytes_read == -1) {
+      if (errno == EINTR) continue;  // Interrumpido por una señal
+      return system_error_from_errno("error al leer el archivo de origen");
+    }
+    if (bytes_read == 0) {
+      return {};  // Final del archivo
+    }
+    auto result =
+        write_all(dest_fd, buffer.data(), static_cast<size_t>(bytes_read));
+    if (!result) {
+      return result;
+    }
+  }
 }
 
 /**
@@ -82,17 +83,17 @@ constexpr size_t kBufferSize = 128 * 1024;
  * dos sitios (errno conserva el motivo del fallo)
  */
 [[nodiscard]] int open_logfile() {
-    constexpr int kFlags = O_WRONLY | O_CREAT | O_APPEND;
-    int fd = open("/tmp/copy_logfile", kFlags, 0644);
-    if (fd != -1) {
-        return fd;
-    }
-    const char* home = std::getenv("HOME");
-    if (home == nullptr) {
-        return -1;
-    }
-    std::string path = std::string{home} + "/copy_logfile";
-    return open(path.c_str(), kFlags, 0644);
+  constexpr int kFlags = O_WRONLY | O_CREAT | O_APPEND;
+  int fd = open("/tmp/copy_logfile", kFlags, 0644);
+  if (fd != -1) {
+    return fd;
+  }
+  const char* home = std::getenv("HOME");
+  if (home == nullptr) {
+    return -1;
+  }
+  std::string path = std::string{home} + "/copy_logfile";
+  return open(path.c_str(), kFlags, 0644);
 }
 
 /**
@@ -103,20 +104,20 @@ constexpr size_t kBufferSize = 128 * 1024;
  */
 [[nodiscard]] std::expected<void, std::system_error> log_copy(
     const std::string& src_path, const std::string& dest_path) {
-    struct stat st;
-    if (stat(dest_path.c_str(), &st) == -1) {
-        return system_error_from_errno(
-            "error al consultar el tamaño del archivo de destino");
-    }
-    int log_fd = open_logfile();
-    if (log_fd == -1) {
-        return system_error_from_errno("error al abrir el archivo de registro");
-    }
-    std::string line = src_path + " -> " + dest_path + " (" +
-                       std::to_string(st.st_size) + " bytes)\n";
-    auto result = write_all(log_fd, line.data(), line.size());
-    close(log_fd);
-    return result;
+  struct stat st;
+  if (stat(dest_path.c_str(), &st) == -1) {
+    return system_error_from_errno(
+        "error al consultar el tamaño del archivo de destino");
+  }
+  int log_fd = open_logfile();
+  if (log_fd == -1) {
+    return system_error_from_errno("error al abrir el archivo de registro");
+  }
+  std::string line = src_path + " -> " + dest_path + " (" +
+                     std::to_string(st.st_size) + " bytes)\n";
+  auto result = write_all(log_fd, line.data(), line.size());
+  close(log_fd);
+  return result;
 }
 
 /**
@@ -132,25 +133,25 @@ constexpr size_t kBufferSize = 128 * 1024;
 [[noreturn]] void run_compression_child(const int pipe_fds[2], int src_fd,
                                         const std::string& dest_path,
                                         const std::string& compression_path) {
-    close(pipe_fds[1]);
-    close(src_fd);
-    if (dup2(pipe_fds[0], STDIN_FILENO) == -1) _exit(125);
-    close(pipe_fds[0]);
+  close(pipe_fds[1]);
+  close(src_fd);
+  if (dup2(pipe_fds[0], STDIN_FILENO) == -1) _exit(125);
+  close(pipe_fds[0]);
 
-    int dest_fd = open(dest_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (dest_fd == -1) _exit(125);
-    if (dup2(dest_fd, STDOUT_FILENO) == -1) _exit(125);
-    close(dest_fd);
+  int dest_fd = open(dest_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  if (dest_fd == -1) _exit(125);
+  if (dup2(dest_fd, STDOUT_FILENO) == -1) _exit(125);
+  close(dest_fd);
 
-    sigset_t empty_set;  // El compresor no debe heredar señales bloqueadas
-    sigemptyset(&empty_set);
-    if (pthread_sigmask(SIG_SETMASK, &empty_set, nullptr) != 0) _exit(125);
+  sigset_t empty_set;  // El compresor no debe heredar señales bloqueadas
+  sigemptyset(&empty_set);
+  if (pthread_sigmask(SIG_SETMASK, &empty_set, nullptr) != 0) _exit(125);
 
-    char* args[] = {const_cast<char*>(compression_path.c_str()), nullptr};
-    execv(compression_path.c_str(), args);
-    if (errno == ENOENT) _exit(127);
-    if (errno == EACCES || errno == ENOEXEC) _exit(126);
-    _exit(125);
+  char* args[] = {const_cast<char*>(compression_path.c_str()), nullptr};
+  execv(compression_path.c_str(), args);
+  if (errno == ENOENT) _exit(127);
+  if (errno == EACCES || errno == ENOEXEC) _exit(126);
+  _exit(125);
 }
 
 /**
@@ -161,31 +162,30 @@ constexpr size_t kBufferSize = 128 * 1024;
  */
 [[nodiscard]] std::expected<void, std::system_error> child_status_to_result(
     int status, const std::string& compression_path) {
-    if (!WIFEXITED(status)) {
-        return std::unexpected(std::system_error(
-            EIO, std::system_category(),
-            std::format("El comando '{}' fue terminado por una señal",
-                        compression_path)));
-    }
-    int exit_code = WEXITSTATUS(status);
-    if (exit_code == 0) {
-        return {};
-    }
-    if (exit_code == 127) {
-        return std::unexpected(std::system_error(
-            ENOENT, std::system_category(),
-            std::format("No se encontró el comando '{}'", compression_path)));
-    }
-    if (exit_code == 126) {
-        return std::unexpected(std::system_error(
-            EACCES, std::system_category(),
-            std::format("No se pudo ejecutar el comando '{}'",
-                        compression_path)));
-    }
+  if (!WIFEXITED(status)) {
     return std::unexpected(std::system_error(
         EIO, std::system_category(),
-        std::format("El comando '{}' terminó con el código {}",
-                    compression_path, exit_code)));
+        std::format("El comando '{}' fue terminado por una señal",
+                    compression_path)));
+  }
+  int exit_code = WEXITSTATUS(status);
+  if (exit_code == 0) {
+    return {};
+  }
+  if (exit_code == 127) {
+    return std::unexpected(std::system_error(
+        ENOENT, std::system_category(),
+        std::format("No se encontró el comando '{}'", compression_path)));
+  }
+  if (exit_code == 126) {
+    return std::unexpected(std::system_error(
+        EACCES, std::system_category(),
+        std::format("No se pudo ejecutar el comando '{}'", compression_path)));
+  }
+  return std::unexpected(
+      std::system_error(EIO, std::system_category(),
+                        std::format("El comando '{}' terminó con el código {}",
+                                    compression_path, exit_code)));
 }
 
 }  // namespace
@@ -198,8 +198,8 @@ constexpr size_t kBufferSize = 128 * 1024;
  */
 std::unexpected<std::system_error> system_error_from_errno(
     std::string context) {
-    return std::unexpected(
-        std::system_error(errno, std::system_category(), std::move(context)));
+  return std::unexpected(
+      std::system_error(errno, std::system_category(), std::move(context)));
 }
 
 /**
@@ -211,43 +211,40 @@ std::unexpected<std::system_error> system_error_from_errno(
  * @return Las opciones, o el error que explica qué ha ido mal
  */
 std::expected<Options, ParseArgsError> parse_arguments(int argc, char* argv[]) {
-    std::vector<std::string_view> args(argv + 1, argv + argc);
-    Options options;
-    std::vector<std::string> paths;
+  std::vector<std::string_view> args(argv + 1, argv + argc);
+  Options options;
+  std::vector<std::string> paths;
 
-    for (std::string_view arg : args) {
-        if (arg == "-z" || arg == "-j" || arg == "-x") {
-            if (options.compression != Options::CompressionType::NONE) {
-                return std::unexpected(
-                    ParseArgsError::multiple_compression_options);
-            }
-            if (arg == "-z") options.compression = Options::CompressionType::GZIP;
-            if (arg == "-j") options.compression = Options::CompressionType::BZIP2;
-            if (arg == "-x") options.compression = Options::CompressionType::XZ;
-        } else if (arg.starts_with("-")) {
-            return std::unexpected(ParseArgsError::unknown_option);
-        } else {
-            paths.emplace_back(arg);
-        }
+  for (std::string_view arg : args) {
+    if (arg == "-z" || arg == "-j" || arg == "-x") {
+      if (options.compression != Options::CompressionType::NONE) {
+        return std::unexpected(ParseArgsError::multiple_compression_options);
+      }
+      if (arg == "-z") options.compression = Options::CompressionType::GZIP;
+      if (arg == "-j") options.compression = Options::CompressionType::BZIP2;
+      if (arg == "-x") options.compression = Options::CompressionType::XZ;
+    } else if (arg.starts_with("-")) {
+      return std::unexpected(ParseArgsError::unknown_option);
+    } else {
+      paths.emplace_back(arg);
     }
+  }
 
-    if (paths.size() < 2) {
-        return std::unexpected(ParseArgsError::missing_arguments);
-    }
-    if (paths.size() > 2) {
-        return std::unexpected(ParseArgsError::too_many_arguments);
-    }
-    options.src_path = paths[0];
-    options.dest_path = paths[1];
-    return options;
+  if (paths.size() < 2) {
+    return std::unexpected(ParseArgsError::missing_arguments);
+  }
+  if (paths.size() > 2) {
+    return std::unexpected(ParseArgsError::too_many_arguments);
+  }
+  options.src_path = paths[0];
+  options.dest_path = paths[1];
+  return options;
 }
 
 /**
  * @brief Muestra cómo se usa el programa
  */
-void print_usage() {
-    std::cerr << "uso: copy [-z | -j | -x] ORIGEN DESTINO\n";
-}
+void print_usage() { std::cerr << "uso: copy [-z | -j | -x] ORIGEN DESTINO\n"; }
 
 /**
  * @brief Envoltorio de getenv()
@@ -256,11 +253,11 @@ void print_usage() {
  * @return El valor de la variable, o std::nullopt si no está definida
  */
 std::optional<std::string> get_environment_variable(const std::string& name) {
-    const char* value = std::getenv(name.c_str());
-    if (value == nullptr) {
-        return std::nullopt;
-    }
-    return std::string{value};
+  const char* value = std::getenv(name.c_str());
+  if (value == nullptr) {
+    return std::nullopt;
+  }
+  return std::string{value};
 }
 
 /**
@@ -269,17 +266,17 @@ std::optional<std::string> get_environment_variable(const std::string& name) {
  * @param compression Tipo de compresión
  */
 std::string get_compression_command(Options::CompressionType compression) {
-    switch (compression) {
-        case Options::CompressionType::GZIP:
-            return "gzip";
-        case Options::CompressionType::BZIP2:
-            return "bzip2";
-        case Options::CompressionType::XZ:
-            return "xz";
-        case Options::CompressionType::NONE:
-            break;
-    }
-    return "";
+  switch (compression) {
+    case Options::CompressionType::GZIP:
+      return "gzip";
+    case Options::CompressionType::BZIP2:
+      return "bzip2";
+    case Options::CompressionType::XZ:
+      return "xz";
+    case Options::CompressionType::NONE:
+      break;
+  }
+  return "";
 }
 
 /**
@@ -290,27 +287,27 @@ std::string get_compression_command(Options::CompressionType compression) {
  * std::nullopt en caso contrario
  */
 std::optional<std::string> find_command(const std::string& command) {
-    auto path_variable = get_environment_variable("PATH");
-    if (!path_variable) {
-        return std::nullopt;
-    }
-    std::string_view paths{*path_variable};
-    size_t start = 0;
-    while (start <= paths.size()) {
-        size_t end = paths.find(':', start);
-        if (end == std::string_view::npos) {
-            end = paths.size();
-        }
-        std::string dir{paths.substr(start, end - start)};
-        if (!dir.empty()) {
-            std::string candidate = dir + "/" + command;
-            if (access(candidate.c_str(), X_OK) == 0) {
-                return candidate;
-            }
-        }
-        start = end + 1;
-    }
+  auto path_variable = get_environment_variable("PATH");
+  if (!path_variable) {
     return std::nullopt;
+  }
+  std::string_view paths{*path_variable};
+  size_t start = 0;
+  while (start <= paths.size()) {
+    size_t end = paths.find(':', start);
+    if (end == std::string_view::npos) {
+      end = paths.size();
+    }
+    std::string dir{paths.substr(start, end - start)};
+    if (!dir.empty()) {
+      std::string candidate = dir + "/" + command;
+      if (access(candidate.c_str(), X_OK) == 0) {
+        return candidate;
+      }
+    }
+    start = end + 1;
+  }
+  return std::nullopt;
 }
 
 /**
@@ -319,17 +316,17 @@ std::optional<std::string> find_command(const std::string& command) {
  * @param compression Tipo de compresión
  */
 std::string get_compression_extension(Options::CompressionType compression) {
-    switch (compression) {
-        case Options::CompressionType::GZIP:
-            return ".gz";
-        case Options::CompressionType::BZIP2:
-            return ".bz2";
-        case Options::CompressionType::XZ:
-            return ".xz";
-        case Options::CompressionType::NONE:
-            break;
-    }
-    return "";
+  switch (compression) {
+    case Options::CompressionType::GZIP:
+      return ".gz";
+    case Options::CompressionType::BZIP2:
+      return ".bz2";
+    case Options::CompressionType::XZ:
+      return ".xz";
+    case Options::CompressionType::NONE:
+      break;
+  }
+  return "";
 }
 
 /**
@@ -340,12 +337,13 @@ std::string get_compression_extension(Options::CompressionType compression) {
  * @param src_path Ruta de origen
  * @param options Opciones del programa
  */
-std::string make_dest_path(const std::string& src_path, const Options& options) {
-    std::filesystem::path dest{options.dest_path};
-    if (is_directory(options.dest_path)) {
-        dest /= std::filesystem::path{src_path}.filename();
-    }
-    return dest.string() + get_compression_extension(options.compression);
+std::string make_dest_path(const std::string& src_path,
+                           const Options& options) {
+  std::filesystem::path dest{options.dest_path};
+  if (is_directory(options.dest_path)) {
+    dest /= std::filesystem::path{src_path}.filename();
+  }
+  return dest.string() + get_compression_extension(options.compression);
 }
 
 /**
@@ -355,11 +353,11 @@ std::string make_dest_path(const std::string& src_path, const Options& options) 
  * @return true si es un directorio, false en cualquier otro caso
  */
 bool is_directory(const std::string& path) {
-    struct stat st;
-    if (stat(path.c_str(), &st) == -1) {
-        return false;
-    }
-    return S_ISDIR(st.st_mode);
+  struct stat st;
+  if (stat(path.c_str(), &st) == -1) {
+    return false;
+  }
+  return S_ISDIR(st.st_mode);
 }
 
 /**
@@ -372,13 +370,13 @@ bool is_directory(const std::string& path) {
  * no existe)
  */
 bool is_same_file(const std::string& src_path, const std::string& dest_path) {
-    struct stat src_st;
-    struct stat dest_st;
-    if (stat(src_path.c_str(), &src_st) == -1 ||
-        stat(dest_path.c_str(), &dest_st) == -1) {
-        return false;
-    }
-    return src_st.st_dev == dest_st.st_dev && src_st.st_ino == dest_st.st_ino;
+  struct stat src_st;
+  struct stat dest_st;
+  if (stat(src_path.c_str(), &src_st) == -1 ||
+      stat(dest_path.c_str(), &dest_st) == -1) {
+    return false;
+  }
+  return src_st.st_dev == dest_st.st_dev && src_st.st_ino == dest_st.st_ino;
 }
 
 /**
@@ -394,28 +392,29 @@ std::expected<void, std::system_error> copy_file(const std::string& src_path,
                                                  const std::string& dest_path,
                                                  std::stop_token stop_token,
                                                  mode_t dst_perms) {
-    int src_fd = open(src_path.c_str(), O_RDONLY);
-    if (src_fd == -1) {
-        return system_error_from_errno("error al abrir el archivo de origen");
-    }
+  int src_fd = open(src_path.c_str(), O_RDONLY);
+  if (src_fd == -1) {
+    return system_error_from_errno("error al abrir el archivo de origen");
+  }
 
-    int dest_fd =
-        open(dest_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, dst_perms);
-    if (dest_fd == -1) {
-        auto error = system_error_from_errno("error al abrir el archivo de destino");
-        close(src_fd);
-        return error;
-    }
-
-    auto result = copy_data(src_fd, dest_fd, stop_token);
+  int dest_fd =
+      open(dest_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, dst_perms);
+  if (dest_fd == -1) {
+    auto error =
+        system_error_from_errno("error al abrir el archivo de destino");
     close(src_fd);
-    if (close(dest_fd) == -1 && result) {
-        return system_error_from_errno("error al cerrar el archivo de destino");
-    }
-    if (!result) {
-        return result;
-    }
-    return log_copy(src_path, dest_path);
+    return error;
+  }
+
+  auto result = copy_data(src_fd, dest_fd, stop_token);
+  close(src_fd);
+  if (close(dest_fd) == -1 && result) {
+    return system_error_from_errno("error al cerrar el archivo de destino");
+  }
+  if (!result) {
+    return result;
+  }
+  return log_copy(src_path, dest_path);
 }
 
 /**
@@ -431,51 +430,51 @@ std::expected<void, std::system_error> copy_file(const std::string& src_path,
 std::expected<void, std::system_error> copy_file_compressed(
     const std::string& src_path, const std::string& dest_path,
     const std::string& compression_path, std::stop_token stop_token) {
-    int src_fd = open(src_path.c_str(), O_RDONLY);
-    if (src_fd == -1) {
-        return system_error_from_errno("error al abrir el archivo de origen");
-    }
+  int src_fd = open(src_path.c_str(), O_RDONLY);
+  if (src_fd == -1) {
+    return system_error_from_errno("error al abrir el archivo de origen");
+  }
 
-    int pipe_fds[2];
-    if (pipe(pipe_fds) == -1) {
-        auto error = system_error_from_errno("error al crear la tubería");
-        close(src_fd);
-        return error;
-    }
-
-    pid_t pid = fork();
-    if (pid == -1) {
-        auto error = system_error_from_errno("error al crear el proceso hijo");
-        close(src_fd);
-        close(pipe_fds[0]);
-        close(pipe_fds[1]);
-        return error;
-    }
-    if (pid == 0) {
-        run_compression_child(pipe_fds, src_fd, dest_path, compression_path);
-    }
-
-    close(pipe_fds[0]);
-    auto result = copy_data(src_fd, pipe_fds[1], stop_token);
+  int pipe_fds[2];
+  if (pipe(pipe_fds) == -1) {
+    auto error = system_error_from_errno("error al crear la tubería");
     close(src_fd);
-    close(pipe_fds[1]);  // El compresor recibe EOF y termina
+    return error;
+  }
 
-    int status = 0;
-    while (waitpid(pid, &status, 0) == -1) {
-        if (errno != EINTR) {
-            return system_error_from_errno(
-                "error al esperar al proceso de compresión");
-        }
+  pid_t pid = fork();
+  if (pid == -1) {
+    auto error = system_error_from_errno("error al crear el proceso hijo");
+    close(src_fd);
+    close(pipe_fds[0]);
+    close(pipe_fds[1]);
+    return error;
+  }
+  if (pid == 0) {
+    run_compression_child(pipe_fds, src_fd, dest_path, compression_path);
+  }
+
+  close(pipe_fds[0]);
+  auto result = copy_data(src_fd, pipe_fds[1], stop_token);
+  close(src_fd);
+  close(pipe_fds[1]);  // El compresor recibe EOF y termina
+
+  int status = 0;
+  while (waitpid(pid, &status, 0) == -1) {
+    if (errno != EINTR) {
+      return system_error_from_errno(
+          "error al esperar al proceso de compresión");
     }
-    if (!result && result.error().code() == std::errc::operation_canceled) {
-        return result;  // Cancelada
-    }
-    // Si el hijo falló, su error explica mejor lo ocurrido que el EPIPE
-    auto child_result = child_status_to_result(status, compression_path);
-    if (!child_result) {
-        return child_result;
-    }
-    return result;
+  }
+  if (!result && result.error().code() == std::errc::operation_canceled) {
+    return result;  // Cancelada
+  }
+  // Si el hijo falló, su error explica mejor lo ocurrido que el EPIPE
+  auto child_result = child_status_to_result(status, compression_path);
+  if (!child_result) {
+    return child_result;
+  }
+  return result;
 }
 
 /**
@@ -486,22 +485,22 @@ std::expected<void, std::system_error> copy_file_compressed(
  * @return El conjunto de señales que hay que esperar con sigtimedwait()
  */
 std::expected<sigset_t, std::system_error> block_signals() {
-    sigset_t signal_set;
-    sigemptyset(&signal_set);
-    sigaddset(&signal_set, SIGINT);
-    sigaddset(&signal_set, SIGTERM);
-    sigaddset(&signal_set, SIGUSR1);
+  sigset_t signal_set;
+  sigemptyset(&signal_set);
+  sigaddset(&signal_set, SIGINT);
+  sigaddset(&signal_set, SIGTERM);
+  sigaddset(&signal_set, SIGUSR1);
 
-    sigset_t blocked_set = signal_set;
-    sigaddset(&blocked_set, SIGPIPE);
+  sigset_t blocked_set = signal_set;
+  sigaddset(&blocked_set, SIGPIPE);
 
-    // pthread_sigmask() devuelve el error, no usa errno
-    int error = pthread_sigmask(SIG_BLOCK, &blocked_set, nullptr);
-    if (error != 0) {
-        return std::unexpected(std::system_error(
-            error, std::system_category(), "error al bloquear las señales"));
-    }
-    return signal_set;
+  // pthread_sigmask() devuelve el error, no usa errno
+  int error = pthread_sigmask(SIG_BLOCK, &blocked_set, nullptr);
+  if (error != 0) {
+    return std::unexpected(std::system_error(error, std::system_category(),
+                                             "error al bloquear las señales"));
+  }
+  return signal_set;
 }
 
 /**
@@ -514,23 +513,21 @@ std::expected<sigset_t, std::system_error> block_signals() {
  */
 void wait_for_signals(std::stop_token stop_token, sigset_t signal_set,
                       std::stop_source copy_stop) {
-    try {
-        constexpr timespec kTimeout{0, 100'000'000};  // 100 ms
-        while (!stop_token.stop_requested()) {
-            int signal_number = sigtimedwait(&signal_set, nullptr, &kTimeout);
-            if (signal_number == SIGINT || signal_number == SIGTERM) {
-                copy_stop.request_stop();
-            } else if (signal_number == -1 && errno != EAGAIN &&
-                       errno != EINTR) {
-                std::cerr << std::format(
-                    "copy: error al esperar las señales: {}\n",
-                    std::system_category().message(errno));
-                return;
-            }
-        }
-    } catch (const std::exception& e) {
-        std::cerr << std::format("copy: error inesperado: {}\n", e.what());
+  try {
+    constexpr timespec kTimeout{0, 100'000'000};  // 100 ms
+    while (!stop_token.stop_requested()) {
+      int signal_number = sigtimedwait(&signal_set, nullptr, &kTimeout);
+      if (signal_number == SIGINT || signal_number == SIGTERM) {
+        copy_stop.request_stop();
+      } else if (signal_number == -1 && errno != EAGAIN && errno != EINTR) {
+        std::cerr << std::format("copy: error al esperar las señales: {}\n",
+                                 std::system_category().message(errno));
+        return;
+      }
     }
+  } catch (const std::exception& e) {
+    std::cerr << std::format("copy: error inesperado: {}\n", e.what());
+  }
 }
 
 /**
@@ -546,27 +543,27 @@ void wait_for_signals(std::stop_token stop_token, sigset_t signal_set,
 void copy_worker(const Options& options, const std::string& dest_path,
                  const std::string& compression_path, bool& failed,
                  std::stop_token stop_token) {
-    try {
-        std::expected<void, std::system_error> result;
-        if (options.compression == Options::CompressionType::NONE) {
-            result = copy_file(options.src_path, dest_path, stop_token);
-        } else {
-            result = copy_file_compressed(options.src_path, dest_path,
-                                          compression_path, stop_token);
-        }
-        if (!result) {
-            failed = true;
-            if (result.error().code() == std::errc::operation_canceled) {
-                std::cerr << "copy: copia cancelada\n";
-            } else {
-                std::cerr << std::format("copy: {}\n", result.error().what());
-            }
-        }
-    } catch (const std::exception& e) {
-        failed = true;
-        std::cerr << std::format("copy: error inesperado: {}\n", e.what());
-    } catch (...) {
-        failed = true;
-        std::cerr << "copy: error inesperado\n";
+  try {
+    std::expected<void, std::system_error> result;
+    if (options.compression == Options::CompressionType::NONE) {
+      result = copy_file(options.src_path, dest_path, stop_token);
+    } else {
+      result = copy_file_compressed(options.src_path, dest_path,
+                                    compression_path, stop_token);
     }
+    if (!result) {
+      failed = true;
+      if (result.error().code() == std::errc::operation_canceled) {
+        std::cerr << "copy: copia cancelada\n";
+      } else {
+        std::cerr << std::format("copy: {}\n", result.error().what());
+      }
+    }
+  } catch (const std::exception& e) {
+    failed = true;
+    std::cerr << std::format("copy: error inesperado: {}\n", e.what());
+  } catch (...) {
+    failed = true;
+    std::cerr << "copy: error inesperado\n";
+  }
 }

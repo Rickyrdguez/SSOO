@@ -9,9 +9,8 @@
  * Fecha: 15/11/2026
  */
 
- // Para compilar use make y para comprobar lo hecho en la sesión de evaluación
- // use: ./copy pequeno.txt p2.txt && cat /tmp/copy_logfile 
-
+// Para compilar use make y para comprobar lo hecho en la sesión de evaluación
+// use: ./copy pequeno.txt p2.txt && cat /tmp/copy_logfile
 
 // Archivo que contiene el main del programa copy
 
@@ -26,30 +25,30 @@
  * @return EXIT_SUCCESS si todo va bien, EXIT_FAILURE si hay algún error
  */
 int protected_main(int argc, char* argv[]) {
-    if (!check_args(argc, argv)) {
-        return EXIT_FAILURE;
-    }
+  if (!check_args(argc, argv)) {
+    return EXIT_FAILURE;
+  }
 
-    std::string src_path = argv[1];
-    std::string dest_path = argv[2];
+  std::string src_path = argv[1];
+  std::string dest_path = argv[2];
 
-    if (is_directory(dest_path)) {
-        std::filesystem::path dest{dest_path};
-        dest /= std::filesystem::path{src_path}.filename();
-        dest_path = dest.string();
-    }
+  if (is_directory(dest_path)) {
+    std::filesystem::path dest{dest_path};
+    dest /= std::filesystem::path{src_path}.filename();
+    dest_path = dest.string();
+  }
 
-    if (is_same_file(src_path, dest_path)) {
-        std::cerr << "copy: ORIGEN y DESTINO son el mismo archivo\n";
-        return EXIT_FAILURE;
-    }
+  if (is_same_file(src_path, dest_path)) {
+    std::cerr << "copy: ORIGEN y DESTINO son el mismo archivo\n";
+    return EXIT_FAILURE;
+  }
 
-    auto result = copy_file(src_path, dest_path);
-    if (!result) {
-        std::cerr << "copy: " << result.error().what() << '\n';
-        return EXIT_FAILURE;
-    }
-    return EXIT_SUCCESS;
+  auto result = copy_file(src_path, dest_path);
+  if (!result) {
+    std::cerr << "copy: " << result.error().what() << '\n';
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
 }
 
 /**
@@ -57,13 +56,13 @@ int protected_main(int argc, char* argv[]) {
  * capturar las excepciones inesperadas.
  */
 int main(int argc, char* argv[]) {
-    try {
-        return protected_main(argc, argv);
-    } catch (const std::system_error& e) {
-        std::cerr << "copy: error inesperado (" << e.code().value()
-                  << "): " << e.what() << '\n';
-    } catch (const std::exception& e) {
-        std::cerr << "copy: error inesperado: " << e.what() << '\n';
-    }
-    return EXIT_FAILURE;
+  try {
+    return protected_main(argc, argv);
+  } catch (const std::system_error& e) {
+    std::cerr << "copy: error inesperado (" << e.code().value()
+              << "): " << e.what() << '\n';
+  } catch (const std::exception& e) {
+    std::cerr << "copy: error inesperado: " << e.what() << '\n';
+  }
+  return EXIT_FAILURE;
 }

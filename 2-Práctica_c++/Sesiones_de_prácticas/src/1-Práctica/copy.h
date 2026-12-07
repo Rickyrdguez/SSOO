@@ -9,7 +9,7 @@
  * Fecha: 15/11/2026
  */
 
- // Fichero que contiene la declaracion de las funciones del programa copy
+// Fichero que contiene la declaracion de las funciones del programa copy
 
 #ifndef COPY_FILES_H_
 #define COPY_FILES_H_
@@ -18,7 +18,7 @@
 #include <sys/stat.h>  // stat(), S_ISDIR(), struct stat, mode_t
 #include <unistd.h>    // read(), write(), close()
 
-#include <array>   
+#include <array>
 #include <cerrno>        // errno, EINTR
 #include <cstdlib>       // EXIT_SUCCESS, EXIT_FAILURE
 #include <exception>     // std::exception
@@ -45,10 +45,10 @@ bool is_same_file(const std::string& src_path, const std::string& dest_path);
 // Lo modifico según la sesión de evaluación
 
 /**
-* el programa tiene que llevar un registro de los ficheros que ha copiado y su 
-* tamaño. Este registro estará en el /tmp/copy_logfile ( o en el directorio 
-* HOME/copy_logfile solo por si da error)
-*/
+ * el programa tiene que llevar un registro de los ficheros que ha copiado y su
+ * tamaño. Este registro estará en el /tmp/copy_logfile ( o en el directorio
+ * HOME/copy_logfile solo por si da error)
+ */
 
 [[nodiscard]] std::expected<void, std::system_error> copy_file(
     const std::string& src_path, const std::string& dest_path,

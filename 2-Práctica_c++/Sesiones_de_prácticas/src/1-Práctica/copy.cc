@@ -9,7 +9,7 @@
  * Fecha: 15/11/2026
  */
 
- // Fichero que contiene la implementacion de las funciones del programa copy
+// Fichero que contiene la implementacion de las funciones del programa copy
 
 #include "copy.h"
 
@@ -26,19 +26,20 @@ constexpr size_t kBufferSize = 128 * 1024;
  * @param data Datos a escribir
  * @param size Número de bytes a escribir
  */
-[[nodiscard]] std::expected<void, std::system_error> write_all(
-    int fd, const char* data, size_t size) {
-    size_t total_written = 0;
-    while (total_written < size) {
-        ssize_t written = write(fd, data + total_written, size - total_written);
-        if (written == -1) {
-            if (errno == EINTR) continue;  // Interrumpido por una señal
-            return system_error_from_errno(
-                "error al escribir en el archivo de destino");
-        }
-        total_written += static_cast<size_t>(written);
+[[nodiscard]] std::expected<void, std::system_error> write_all(int fd,
+                                                               const char* data,
+                                                               size_t size) {
+  size_t total_written = 0;
+  while (total_written < size) {
+    ssize_t written = write(fd, data + total_written, size - total_written);
+    if (written == -1) {
+      if (errno == EINTR) continue;  // Interrumpido por una señal
+      return system_error_from_errno(
+          "error al escribir en el archivo de destino");
     }
-    return {};
+    total_written += static_cast<size_t>(written);
+  }
+  return {};
 }
 
 /**
@@ -49,45 +50,45 @@ constexpr size_t kBufferSize = 128 * 1024;
  */
 [[nodiscard]] std::expected<void, std::system_error> copy_data(int src_fd,
                                                                int dest_fd) {
-    std::array<char, kBufferSize> buffer;
-    while (true) {
-        ssize_t bytes_read = read(src_fd, buffer.data(), buffer.size());
-        if (bytes_read == -1) {
-            if (errno == EINTR) continue;  // Interrumpido por una señal
-            return system_error_from_errno("error al leer el archivo de origen");
-        }
-        if (bytes_read == 0) {
-            return {};  // Final del archivo
-        }
-        auto result =
-            write_all(dest_fd, buffer.data(), static_cast<size_t>(bytes_read));
-        if (!result) {
-            return result;
-        }
+  std::array<char, kBufferSize> buffer;
+  while (true) {
+    ssize_t bytes_read = read(src_fd, buffer.data(), buffer.size());
+    if (bytes_read == -1) {
+      if (errno == EINTR) continue;  // Interrumpido por una señal
+      return system_error_from_errno("error al leer el archivo de origen");
     }
+    if (bytes_read == 0) {
+      return {};  // Final del archivo
+    }
+    auto result =
+        write_all(dest_fd, buffer.data(), static_cast<size_t>(bytes_read));
+    if (!result) {
+      return result;
+    }
+  }
 }
 
-// Modificación de la sesión 
+// Modificación de la sesión
 
 /**
  * @brief Abre el archivo de registro en modo añadir: primero en /tmp y, solo si
  * falla, en el directorio HOME
  */
 [[nodiscard]] std::expected<int, std::system_error> open_logfile() {
-    constexpr int kFlags = O_WRONLY | O_CREAT | O_APPEND;
-    int fd = open("/tmp/copy_logfile", kFlags, 0644);
+  constexpr int kFlags = O_WRONLY | O_CREAT | O_APPEND;
+  int fd = open("/tmp/copy_logfile", kFlags, 0644);
+  if (fd != -1) {
+    return fd;
+  }
+  const char* home = std::getenv("HOME");
+  if (home != nullptr) {
+    std::string path = std::string{home} + "/copy_logfile";
+    fd = open(path.c_str(), kFlags, 0644);
     if (fd != -1) {
-        return fd;
+      return fd;
     }
-    const char* home = std::getenv("HOME");
-    if (home != nullptr) {
-        std::string path = std::string{home} + "/copy_logfile";
-        fd = open(path.c_str(), kFlags, 0644);
-        if (fd != -1) {
-            return fd;
-        }
-    }
-    return system_error_from_errno("error al abrir el archivo de registro");
+  }
+  return system_error_from_errno("error al abrir el archivo de registro");
 }
 
 /**
@@ -98,20 +99,20 @@ constexpr size_t kBufferSize = 128 * 1024;
  */
 [[nodiscard]] std::expected<void, std::system_error> log_copy(
     const std::string& src_path, const std::string& dest_path) {
-    struct stat st;
-    if (stat(dest_path.c_str(), &st) == -1) {
-        return system_error_from_errno(
-            "error al consultar el tamaño del archivo de destino");
-    }
-    auto log_fd = open_logfile();
-    if (!log_fd) {
-        return std::unexpected(log_fd.error());
-    }
-    std::string line = src_path + " -> " + dest_path + " (" +
-                       std::to_string(st.st_size) + " bytes)\n";
-    auto result = write_all(*log_fd, line.data(), line.size());
-    close(*log_fd);
-    return result;
+  struct stat st;
+  if (stat(dest_path.c_str(), &st) == -1) {
+    return system_error_from_errno(
+        "error al consultar el tamaño del archivo de destino");
+  }
+  auto log_fd = open_logfile();
+  if (!log_fd) {
+    return std::unexpected(log_fd.error());
+  }
+  std::string line = src_path + " -> " + dest_path + " (" +
+                     std::to_string(st.st_size) + " bytes)\n";
+  auto result = write_all(*log_fd, line.data(), line.size());
+  close(*log_fd);
+  return result;
 }
 
 }  // namespace
@@ -124,8 +125,8 @@ constexpr size_t kBufferSize = 128 * 1024;
  */
 std::unexpected<std::system_error> system_error_from_errno(
     std::string context) {
-    return std::unexpected(
-        std::system_error(errno, std::system_category(), std::move(context)));
+  return std::unexpected(
+      std::system_error(errno, std::system_category(), std::move(context)));
 }
 
 /**
@@ -137,11 +138,11 @@ std::unexpected<std::system_error> system_error_from_errno(
  * @return true si los argumentos son correctos, false en caso contrario
  */
 bool check_args(int argc, [[maybe_unused]] char* argv[]) {
-    if (argc != 3) {
-        std::cerr << "copy: se deben indicar los archivos ORIGEN y DESTINO\n";
-        return false;
-    }
-    return true;
+  if (argc != 3) {
+    std::cerr << "copy: se deben indicar los archivos ORIGEN y DESTINO\n";
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -151,11 +152,11 @@ bool check_args(int argc, [[maybe_unused]] char* argv[]) {
  * @return true si es un directorio, false en cualquier otro caso
  */
 bool is_directory(const std::string& path) {
-    struct stat st;
-    if (stat(path.c_str(), &st) == -1) {
-        return false;
-    }
-    return S_ISDIR(st.st_mode);
+  struct stat st;
+  if (stat(path.c_str(), &st) == -1) {
+    return false;
+  }
+  return S_ISDIR(st.st_mode);
 }
 
 /**
@@ -168,13 +169,13 @@ bool is_directory(const std::string& path) {
  * no existe)
  */
 bool is_same_file(const std::string& src_path, const std::string& dest_path) {
-    struct stat src_st;
-    struct stat dest_st;
-    if (stat(src_path.c_str(), &src_st) == -1 ||
-        stat(dest_path.c_str(), &dest_st) == -1) {
-        return false;
-    }
-    return src_st.st_dev == dest_st.st_dev && src_st.st_ino == dest_st.st_ino;
+  struct stat src_st;
+  struct stat dest_st;
+  if (stat(src_path.c_str(), &src_st) == -1 ||
+      stat(dest_path.c_str(), &dest_st) == -1) {
+    return false;
+  }
+  return src_st.st_dev == dest_st.st_dev && src_st.st_ino == dest_st.st_ino;
 }
 
 /**
@@ -188,27 +189,28 @@ bool is_same_file(const std::string& src_path, const std::string& dest_path) {
 std::expected<void, std::system_error> copy_file(const std::string& src_path,
                                                  const std::string& dest_path,
                                                  mode_t dst_perms) {
-    int src_fd = open(src_path.c_str(), O_RDONLY);
-    if (src_fd == -1) {
-        return system_error_from_errno("error al abrir el archivo de origen");
-    }
+  int src_fd = open(src_path.c_str(), O_RDONLY);
+  if (src_fd == -1) {
+    return system_error_from_errno("error al abrir el archivo de origen");
+  }
 
-    int dest_fd =
-        open(dest_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, dst_perms);
-    if (dest_fd == -1) {
-        auto error = system_error_from_errno("error al abrir el archivo de destino");
-        close(src_fd);
-        return error;
-    }
-
-    auto result = copy_data(src_fd, dest_fd);
+  int dest_fd =
+      open(dest_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, dst_perms);
+  if (dest_fd == -1) {
+    auto error =
+        system_error_from_errno("error al abrir el archivo de destino");
     close(src_fd);
+    return error;
+  }
 
-    if (close(dest_fd) == -1 && result) {
-        return system_error_from_errno("error al cerrar el archivo de destino");
-    }
-    if (!result) {
-        return result;
-    }
-    return log_copy(src_path, dest_path);
+  auto result = copy_data(src_fd, dest_fd);
+  close(src_fd);
+
+  if (close(dest_fd) == -1 && result) {
+    return system_error_from_errno("error al cerrar el archivo de destino");
+  }
+  if (!result) {
+    return result;
+  }
+  return log_copy(src_path, dest_path);
 }

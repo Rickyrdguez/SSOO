@@ -21,8 +21,8 @@
 #define COPY_FILES_H_
 
 #include <fcntl.h>     // open(), O_RDONLY, O_WRONLY, O_CREAT, O_TRUNC
-#include <sys/stat.h>  // stat(), S_ISDIR(), struct stat, mode_t
 #include <signal.h>    // sigset_t, pthread_sigmask(), sigtimedwait()
+#include <sys/stat.h>  // stat(), S_ISDIR(), struct stat, mode_t
 #include <sys/wait.h>  // waitpid(), WIFEXITED(), WEXITSTATUS()
 #include <unistd.h>    // read(), write(), close(), pipe(), fork(), execv()
 
@@ -48,19 +48,19 @@ std::unexpected<std::system_error> system_error_from_errno(std::string context);
 
 // Opciones de la línea de comandos
 struct Options {
-    enum class CompressionType { NONE, GZIP, BZIP2, XZ };
+  enum class CompressionType { NONE, GZIP, BZIP2, XZ };
 
-    CompressionType compression = CompressionType::NONE;
-    std::string src_path;
-    std::string dest_path;
+  CompressionType compression = CompressionType::NONE;
+  std::string src_path;
+  std::string dest_path;
 };
 
 // Errores posibles al procesar la línea de comandos
 enum class ParseArgsError {
-    unknown_option,
-    multiple_compression_options,
-    missing_arguments,
-    too_many_arguments,
+  unknown_option,
+  multiple_compression_options,
+  missing_arguments,
+  too_many_arguments,
 };
 
 // Procesa los argumentos de la línea de comandos
